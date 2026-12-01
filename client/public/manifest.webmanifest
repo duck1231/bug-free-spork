@@ -1,0 +1,13 @@
+{
+  "name": "GameBridge",
+  "short_name": "GameBridge",
+  "description": "Play the games on your PC from any device.",
+  "start_url": "/#/home",
+  "display": "fullscreen",
+  "orientation": "any",
+  "background_color": "#121217",
+  "theme_color": "#121217",
+  "icons": [
+    { "src": "/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }
+  ]
+}
