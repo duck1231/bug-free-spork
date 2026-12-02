@@ -54,6 +54,28 @@ Not implemented yet:
 
 No app can guarantee every game works over every connection: latency depends on your upload speed at home, the mobile network and the distance between the two.
 
+## Easiest: all-in-one app (no server needed)
+
+For one household on one Wi-Fi network:
+
+1. **PC:** run `GameBridge.exe` (build with `host/build-allinone.sh`). It contains the
+   account/pairing server (SQLite in `%APPDATA%\GameBridge`), the streaming host and the
+   web UI. On the first run it downloads ffmpeg into the same folder. It prints a pairing code
+   and opens a status page at `http://127.0.0.1:8080/local`. Allow it through Windows Firewall
+   on private networks.
+2. **Android:** install `GameBridge.apk` (build with `android/build.sh`; the PC also serves it at
+   `http://<pc-ip>:8080/download/GameBridge.apk`). The app finds the PC by UDP broadcast
+   (port 47999), or you can enter the IP address yourself. Then create an account, tap
+   **Add computer** and enter the code.
+
+The Android app is a WebView shell. It loads the UI that the PC serves, so the app and the PC
+are always the same version. It reads controllers natively and hands them to the page
+(`client/src/nativepad.ts`). Gamepad emulation on the PC needs the ViGEmBus driver and
+`ViGEmClient.dll` next to the exe. Keyboard, mouse and touch work without them.
+
+`node e2e/run.mjs --allinone` runs the full end-to-end test against the all-in-one binary.
+`--android` also emulates the Android shell: the picker, the bridge and native controller input.
+
 ## Quick start (your own server)
 
 You need: Node.js 20+, PostgreSQL 14+, Go 1.24+ (to build the host) and ffmpeg 6+ on the gaming PC.

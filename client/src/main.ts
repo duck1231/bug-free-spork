@@ -1,10 +1,13 @@
 import { isSignedIn, onSignedOut } from "./api";
+import { installNativePads } from "./nativepad";
 import type { Page } from "./components";
 import { computersPage, profilePage, settingsPage } from "./pages/account";
 import { authPage } from "./pages/auth";
 import { gamePage, gamesPage, homePage, retroPage } from "./pages/library";
 import { store } from "./store";
 import { openStream } from "./stream/view";
+
+installNativePads();
 import { h, icon, toast } from "./ui";
 
 const app = document.getElementById("app")!;
@@ -177,7 +180,7 @@ function pollNavPad(): void {
 }
 requestAnimationFrame(pollNavPad);
 
-if ("serviceWorker" in navigator && location.protocol === "https:") navigator.serviceWorker.register("/sw.js").catch(() => {});
+if ("serviceWorker" in navigator && location.protocol === "https:" && !(globalThis as any).GBAndroid) navigator.serviceWorker.register("/sw.js").catch(() => {});
 
 // Gradient for the active nav icon.
 document.body.insertAdjacentHTML("beforeend", '<svg width="0" height="0" style="position:absolute"><defs><linearGradient id="navgrad" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#8b5cf6"/><stop offset="1" stop-color="#3b82f6"/></linearGradient></defs></svg>');

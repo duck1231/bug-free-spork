@@ -20,6 +20,12 @@ const { chromium, devices } = playwright;
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const shotsArg = process.argv.indexOf("--screenshots");
 const SHOTS = shotsArg > 0 ? resolve(process.argv[shotsArg + 1]) : null;
+// --allinone: test the single-binary app (embedded SQLite server + host) instead of Node server + host.
+// --android: like --allinone, but starts in the APK's bundled PC picker and runs the UI
+// with the same GBAndroid bridge (incl. native controller input) the Java shell provides.
+const ANDROID = process.argv.includes("--android");
+const ALLINONE = ANDROID || process.argv.includes("--allinone");
+const APP_ORIGIN = "https://appassets.androidplatform.net";
 const tmp = mkdtempSync(join(tmpdir(), "gb-e2e-"));
 const procs = [];
 let failed = false;
@@ -67,21 +73,60 @@ async function startPostgres() {
   return `postgres://postgres@127.0.0.1:${port}/postgres`;
 }
 
+// Mirrors MainActivity.java: serveAsset() + the GBAndroid JavaScript bridge.
+async function emulateAndroidShell(ctx, pcBase) {
+  const assets = join(ROOT, "android", "build", "assets");
+  if (!existsSync(join(assets, "_gb", "picker.html"))) throw new Error("run android/build.sh first");
+  const mime = { html: "text/html", js: "text/javascript", css: "text/css", svg: "image/svg+xml", png: "image/png", webmanifest: "application/manifest+json" };
+  await ctx.route(`${APP_ORIGIN}/**`, (route) => {
+    const path = new URL(route.request().url()).pathname;
+    let file = path.startsWith("/_gb/") ? join(assets, path.slice(1)) : join(assets, "web", path);
+    if (!existsSync(file) || path.endsWith("/")) {
+      if (path.startsWith("/_gb/") || /\.[^/]+$/.test(path)) return route.fulfill({ status: 404, body: "not found" });
+      file = join(assets, "web", "index.html");
+    }
+    route.fulfill({ status: 200, contentType: mime[file.split(".").pop()] ?? "application/octet-stream", body: readFileSync(file) });
+  });
+  await ctx.exposeBinding("__gbNative", async ({ page }, method, id, arg) => {
+    const cb = (v) => page.evaluate(([i, val]) => window.gbCallback(i, val), [id, v]);
+    if (method === "discover") setTimeout(() => cb([{ name: "Gävle Gaming PC", url: pcBase }]), 300);
+    if (method === "health") fetch(arg + "/api/health").then((r) => cb(r.ok), () => cb(false));
+  });
+  await ctx.addInitScript(() => {
+    window.__rumble = [];
+    const picker = location.origin === "https://appassets.androidplatform.net";
+    window.GBAndroid = {
+      server: () => (picker ? "" : location.origin), serverName: () => "",
+      connect: (url) => { location.href = url + "/"; },
+      rumble: (i, s, w, ms) => window.__rumble.push([i, s, w, ms]),
+      choose: () => { location.href = "/_gb/picker.html?auto=0"; },
+      health: (id, url) => window.__gbNative("health", id, url),
+      discover: (id) => window.__gbNative("discover", id),
+    };
+  });
+}
+
 async function main() {
   log("building client and host…");
   execFileSync("npm", ["run", "build"], { cwd: join(ROOT, "client"), stdio: "pipe" });
   const hostBin = join(tmp, "gamebridge-host");
-  execFileSync("go", ["build", "-o", hostBin, "./cmd/gamebridge-host"], { cwd: join(ROOT, "host"), stdio: "pipe" });
-
-  const dbUrl = await startPostgres();
-  const port = await freePort();
-  const base = `http://127.0.0.1:${port}`;
-  log("starting server on", base);
-  const server = start("server", join(ROOT, "server", "node_modules", ".bin", "tsx"), ["src/index.ts"], {
-    cwd: join(ROOT, "server"),
-    env: { ...process.env, PORT: String(port), HOST: "127.0.0.1", DATABASE_URL: dbUrl, JWT_SECRET: "e2e-".padEnd(48, "x"), STUN_URLS: "", PUBLIC_DIR: join(ROOT, "client", "dist"), NODE_ENV: "test" },
-  });
-  await waitFor("server health", async () => (await fetch(`${base}/api/health`)).ok);
+  let base, port;
+  if (ALLINONE) {
+    execFileSync("./build-allinone.sh", { cwd: join(ROOT, "host"), stdio: "pipe", env: { ...process.env, GOOS: "linux", GOARCH: "" } });
+    port = await freePort();
+    base = `http://127.0.0.1:${port}`;
+  } else {
+    execFileSync("go", ["build", "-o", hostBin, "./cmd/gamebridge-host"], { cwd: join(ROOT, "host"), stdio: "pipe" });
+    const dbUrl = await startPostgres();
+    port = await freePort();
+    base = `http://127.0.0.1:${port}`;
+    log("starting server on", base);
+    start("server", join(ROOT, "server", "node_modules", ".bin", "tsx"), ["src/index.ts"], {
+      cwd: join(ROOT, "server"),
+      env: { ...process.env, PORT: String(port), HOST: "127.0.0.1", DATABASE_URL: dbUrl, JWT_SECRET: "e2e-".padEnd(48, "x"), STUN_URLS: "", PUBLIC_DIR: join(ROOT, "client", "dist"), NODE_ENV: "test" },
+    });
+    await waitFor("server health", async () => (await fetch(`${base}/api/health`)).ok);
+  }
 
   // A "game": a copy of sleep in its own folder, so launching and closing are real processes.
   const gameDir = join(tmp, "games", "TestGame");
@@ -103,20 +148,41 @@ async function main() {
     steamPath: join(tmp, "nosteam"), epicManifestDir: join(tmp, "noepic"),
   }));
 
-  log("pairing host…");
-  const pairOut = execFileSync(hostBin, ["-config", cfgPath, "pair", "-server", base, "-no-qr"]).toString();
-  const code = /Pairing code: (\d{4}) (\d{4})/.exec(pairOut);
-  if (!code) throw new Error(`no pairing code in: ${pairOut}`);
-  const host = start("host", hostBin, ["-config", cfgPath, "run"]);
+  let host, code;
+  if (ALLINONE) {
+    log("starting all-in-one app on", base);
+    host = start("gamebridge", join(ROOT, "host", "bin", "gamebridge"), [], {
+      env: { ...process.env, GAMEBRIDGE_DATA: join(tmp, "data"), GAMEBRIDGE_HOST_CONFIG: cfgPath, GAMEBRIDGE_PORT: String(port) },
+    });
+    code = await waitFor("pairing code", () => /PARKOPPLINGSKOD:\s+(\d{4}) (\d{4})/.exec(host.output));
+    await waitFor("server health", async () => (await fetch(`${base}/api/health`)).ok);
+  } else {
+    log("pairing host…");
+    const pairOut = execFileSync(hostBin, ["-config", cfgPath, "pair", "-server", base, "-no-qr"]).toString();
+    code = /Pairing code: (\d{4}) (\d{4})/.exec(pairOut);
+    if (!code) throw new Error(`no pairing code in: ${pairOut}`);
+    host = start("host", hostBin, ["-config", cfgPath, "run"]);
+  }
 
-  browser = await chromium.launch({ args: ["--autoplay-policy=no-user-gesture-required", "--disable-features=WebRtcHideLocalIpsWithMdns"] });
+  browser = await chromium.launch({ args: ["--autoplay-policy=no-user-gesture-required", "--disable-features=WebRtcHideLocalIpsWithMdns", "--allow-running-insecure-content"] });
   const ctx = await browser.newContext({ ...devices["Pixel 7 landscape"] });
+  const ui = base;
+  if (ANDROID) await emulateAndroidShell(ctx, base);
   const page = await ctx.newPage();
   page.on("pageerror", (e) => { log("PAGE ERROR", e.message); failed = true; });
+  page.on("console", (m) => { if (m.type() === "error" || m.type() === "warning") log("console:", m.text()); });
+  globalThis.__page = page;
   const shot = async (name) => { if (SHOTS) { mkdirSync(SHOTS, { recursive: true }); await page.screenshot({ path: join(SHOTS, `${name}.png`) }); } };
 
+  if (ANDROID) {
+    log("android: picker discovers the PC and connects…");
+    await page.goto(`${APP_ORIGIN}/_gb/picker.html?auto=1`);
+    await page.getByRole("button", { name: "Create an account" }).waitFor();
+    if (!(await page.getByText("Connected to").innerText()).includes(new URL(base).host)) throw new Error("picker did not connect to the PC");
+    if (new URL(page.url()).origin !== base) throw new Error(`expected the PC's UI, got ${page.url()}`);
+  }
   log("registering account…");
-  await page.goto(`${base}/#/pair?code=${code[1]}${code[2]}`);
+  await page.goto(`${ui}/#/pair?code=${code[1]}${code[2]}`);
   await page.getByRole("button", { name: "Create an account" }).click();
   await page.getByLabel("Email").fill("player@example.com");
   await page.getByLabel("Password").fill("a very long password");
@@ -129,19 +195,19 @@ async function main() {
   await waitFor("library synced", async () => (await page.locator(".pc").first().innerText()).includes("2 games"));
   await shot("1-computers");
 
-  await page.goto(`${base}/#/home`);
+  await page.goto(`${ui}/#/home`);
   await page.getByRole("heading", { name: /Hi/ }).waitFor();
   await shot("2-home");
 
   log("retro section…");
-  await page.goto(`${base}/#/retro`);
+  await page.goto(`${ui}/#/retro`);
   await page.locator(".game .title", { hasText: "Homebrew Quest" }).waitFor();
   await page.getByRole("heading", { name: "Game Boy / GBA" }).waitFor();
 
   log("enabling stats overlay, opening game…");
-  await page.goto(`${base}/#/settings`);
+  await page.goto(`${ui}/#/settings`);
   await page.getByText("Show performance overlay").click();
-  await page.goto(`${base}/#/games`);
+  await page.goto(`${ui}/#/games`);
   await page.getByPlaceholder("Search games").fill("test");
   await page.locator("a.game", { hasText: "Test Game" }).click();
   await page.getByRole("button", { name: "Favorite" }).click();
@@ -175,6 +241,13 @@ async function main() {
   await page.keyboard.press("w");
   await waitFor("KeyW in host input log", () => readLog().some((e) => e.type === "key" && e.code === "KeyW" && e.down) && readLog().some((e) => e.type === "key" && e.code === "KeyW" && !e.down));
 
+  if (ANDROID) {
+    log("android: native controller (A + left stick) via the shell bridge…");
+    await page.evaluate(() => window.__gbPad(0, "Xbox Wireless Controller (Vendor: 045e Product: 0b13)", 1, [0.9, 0, 0, 0], 0, 1));
+    await waitFor("native pad A + stick + RT in host input log", () => readLog().some((e) => e.type === "gamepad" && (e.buttons & 1) && e.xusb.Buttons & 0x1000 && e.xusb.ThumbLX > 20000 && e.xusb.RightTrigger === 255));
+    await page.evaluate(() => window.__gbPad(0, "Xbox Wireless Controller (Vendor: 045e Product: 0b13)", 0, [0, 0, 0, 0], 0, 0));
+  }
+
   log("changing quality to 720p mid-stream…");
   await page.locator(".menu-btn").click();
   await shot("5-menu");
@@ -195,7 +268,7 @@ async function main() {
   await waitFor("session ended on host", () => host.output.includes("ended: ended by client") || host.output.includes("ended: client disconnected"));
 
   log("revoking the computer from profile/computers…");
-  await page.goto(`${base}/#/computers`);
+  await page.goto(`${ui}/#/computers`);
   page.once("dialog", (d) => d.accept());
   await page.getByRole("button", { name: "Remove" }).click();
   await waitFor("host kicked", () => host.output.includes("credentials rejected") || host.output.includes("disconnected"));
@@ -205,8 +278,9 @@ async function main() {
   log("ALL E2E CHECKS PASSED");
 }
 
-main().catch((e) => {
+main().catch(async (e) => {
   console.error("[e2e] FAILED:", e);
+  await globalThis.__page?.screenshot({ path: join(tmpdir(), "e2e-fail.png") }).catch(() => {});
   for (const p of procs) if (p.output) console.error(`---- ${p.spawnargs?.[0]} output (tail) ----\n${p.output.slice(-3000)}`);
   process.exitCode = 1;
 }).finally(async () => {

@@ -1,4 +1,4 @@
-import { api, signIn, signInWithProvider } from "../api";
+import { api, chooseComputer, inAndroidApp, shellServer, signIn, signInWithProvider } from "../api";
 import type { Page } from "../components";
 import { h } from "../ui";
 
@@ -90,6 +90,8 @@ export function authPage(onDone: () => void): Page {
     el: h("div", { class: "auth fade-in" },
       h("div", { class: "logo" }, h("img", { src: "/icon.svg", alt: "" }), h("b", null, "GameBridge")),
       h("p", { class: "muted" }, "Play the games on your PC from your phone, tablet, TV or browser — at home or on the go."),
-      h("div", { class: "card stack" }, form, switchBtn, providers)),
+      h("div", { class: "card stack" }, form, switchBtn, providers),
+      inAndroidApp ? h("p", { class: "small muted", style: { textAlign: "center" } }, `Connected to ${(shellServer || location.origin).replace(/^https?:\/\//, "")} · `,
+        h("a", { href: "#", onclick: (e: Event) => { e.preventDefault(); chooseComputer(); } }, "change")) : null),
   };
 }

@@ -68,12 +68,21 @@ function accept(r: { accessToken: string; refreshToken: string; deviceId: string
   save({ accessToken: r.accessToken, refreshToken: r.refreshToken, deviceId: r.deviceId, expiresAt: Date.now() + r.expiresIn * 1000 });
 }
 
+// Inside the Android app (a WebView showing this UI from the PC) the shell
+// exposes window.GBAndroid; it remembers which PC we're connected to.
+const shell = (globalThis as any).GBAndroid as { server(): string; choose(): void } | undefined;
+export const inAndroidApp = !!shell;
+export const shellServer: string = shell?.server?.() ?? "";
+/** Base URL for API calls; empty means same origin (the normal case). */
+export const API_BASE: string = shellServer && (() => { try { return new URL(shellServer).origin !== location.origin; } catch { return false; } })() ? shellServer.replace(/\/$/, "") : "";
+export function chooseComputer(): void { shell?.choose(); }
+
 let refreshing: Promise<void> | null = null;
 async function refresh(): Promise<void> {
   if (!tokens) throw new ApiError(401, "Not signed in");
   refreshing ??= (async () => {
     try {
-      const res = await fetch("/api/auth/refresh", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ refreshToken: tokens!.refreshToken }) });
+      const res = await fetch(API_BASE + "/api/auth/refresh", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ refreshToken: tokens!.refreshToken }) });
       if (res.status === 401) {
         save(null);
         onSignedOut.forEach((f) => f());
@@ -98,7 +107,7 @@ export async function api<T = any>(method: string, path: string, body?: unknown,
   const headers: Record<string, string> = {};
   if (body !== undefined) headers["content-type"] = "application/json";
   if (tokens) headers.authorization = `Bearer ${await accessToken()}`;
-  const res = await fetch(path, { method, headers, body: body !== undefined ? JSON.stringify(body) : undefined });
+  const res = await fetch(API_BASE + path, { method, headers, body: body !== undefined ? JSON.stringify(body) : undefined });
   if (res.status === 401 && tokens && retry && !path.startsWith("/api/auth/")) {
     await refresh();
     return api(method, path, body, false);
@@ -151,7 +160,7 @@ export class Signaling {
     if (this.stopped || !isSignedIn()) return;
     let token: string;
     try { token = await accessToken(); } catch { return; }
-    const ws = new WebSocket(`${location.protocol === "https:" ? "wss" : "ws"}://${location.host}/ws`);
+    const ws = new WebSocket(API_BASE ? API_BASE.replace(/^http/, "ws") + "/ws" : `${location.protocol === "https:" ? "wss" : "ws"}://${location.host}/ws`);
     this.ws = ws;
     ws.onopen = () => ws.send(JSON.stringify({ type: "auth", token }));
     ws.onmessage = (ev) => {

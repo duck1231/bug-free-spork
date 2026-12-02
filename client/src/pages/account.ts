@@ -1,4 +1,4 @@
-import { api, signOut } from "../api";
+import { api, chooseComputer, inAndroidApp, signOut } from "../api";
 import { empty, hostRow, live, type Page } from "../components";
 import { settings, update } from "../settings";
 import { store } from "../store";
@@ -143,6 +143,7 @@ export function profilePage(): Page {
         } }, "Change password")),
       h("h2", null, "Devices signed in"), devicesEl,
       h("h2", null, "Recent activity"), logsEl,
+      inAndroidApp ? h("button", { class: "btn", style: { marginTop: "24px" }, onclick: () => chooseComputer() }, "Connect to a different GameBridge PC") : null,
       h("button", { class: "btn danger", style: { marginTop: "24px" }, onclick: () => signOut() }, "Sign out of this device")),
   };
 }
