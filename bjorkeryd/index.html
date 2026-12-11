@@ -1,0 +1,353 @@
+<title>Björkeryd 1998</title>
+<meta name="claude:search" content="A playable 3D Swedish countryside cottage game, summer 1998. Walk Johan around a red falu cottage with a porch, barn, woodshed, flag pole, garden table, power lines, gravel road and ploughed fields. Chop wood with an axe, carry it inside and light a fire in the open fireplace, play solitaire (patiens) at the garden table, drive the EPA tractor out of the barn, raise the flag, check the mailbox, and change clothes at a real wardrobe with a mirror, spin and party effect. Doors and windows open, furniture can be used.">
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Caveat:wght@500;700&family=Pacifico&family=Rubik:wght@400;500;600;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE occasion: a cosy summer game from a Swedish countryside cottage, 1998
+   IDEA a postcard and a notebook from the summer holiday, warm and hand-made
+   PICTURE the living 3D yard and cottage fill the screen behind everything
+   COLOUR falu red #9b2a1d, paper cream #f7f0de, ink #2b2118, summer yellow #ffd23c, birch white
+   TYPE Pacifico for the place name, Caveat for handwriting, Rubik for UI
+   LAYOUT full-screen game; HUD in corners; menus are paper objects (postcard, notebook, wardrobe, card table) */
+:root{color-scheme:light;--red:#9b2a1d;--red2:#c23b22;--paper:#f7f0de;--paper2:#efe4c8;--ink:#2b2118;--ink2:#5b4a3a;--yel:#ffd23c;--green:#3f6b2e;--glass:rgba(24,18,12,.62);--line:rgba(43,33,24,.14)}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+html,body{height:100%;margin:0;background:#1b1712;color:#fff;font:16px/1.4 Rubik,system-ui,sans-serif;overflow:hidden;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent}
+button{font:inherit;color:inherit}
+#game{position:fixed;inset:0;display:block;width:100%;height:100%}
+#touch{position:fixed;inset:0;z-index:2}
+.hud{position:fixed;z-index:5;pointer-events:none}
+.safe-l{left:max(16px,env(safe-area-inset-left,0px))}
+.safe-r{right:max(16px,env(safe-area-inset-right,0px))}
+#tl{top:calc(12px + env(safe-area-inset-top,0px));max-width:min(60vw,360px)}
+#tl .logo{font:26px Pacifico,cursive;color:var(--yel);text-shadow:0 2px 0 #7a3b00,0 4px 12px rgba(0,0,0,.5);line-height:1.1}
+.pill{display:inline-flex;align-items:center;gap:6px;background:var(--glass);padding:5px 11px;border-radius:99px;font-weight:600;font-size:14px;backdrop-filter:blur(3px)}
+#task{margin-top:6px;font-size:13px;font-weight:500;line-height:1.3;display:flex;gap:7px;align-items:flex-start;background:var(--glass);padding:6px 11px;border-radius:12px;backdrop-filter:blur(3px)}
+#task b{color:var(--yel);font-weight:600;white-space:nowrap}
+#tr{top:calc(12px + env(safe-area-inset-top,0px));display:flex;gap:8px;pointer-events:auto}
+.ib{width:44px;height:44px;border-radius:12px;border:0;background:var(--glass);cursor:pointer;display:grid;place-items:center;backdrop-filter:blur(3px)}
+.ib:active{transform:scale(.94)}
+.ib svg{width:22px;height:22px;fill:none;stroke:#fff;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+#carry{bottom:calc(20px + env(safe-area-inset-bottom,0px));font-size:15px}
+#carry svg{width:26px;height:18px}
+#prompt{left:50%;bottom:calc(26px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;gap:6px;pointer-events:none}
+#pmain{display:flex;align-items:center;gap:10px;background:rgba(24,18,12,.72);padding:8px 16px 8px 8px;border-radius:99px;font-weight:600;white-space:nowrap;pointer-events:auto;cursor:pointer;border:2px solid rgba(255,210,60,.75);box-shadow:0 6px 20px rgba(0,0,0,.25)}
+kbd{display:inline-grid;place-items:center;min-width:28px;height:28px;padding:0 6px;border-radius:8px;background:var(--yel);color:#3a2300;font:800 14px Rubik,sans-serif;box-shadow:0 2px 0 #a06a00}
+#psub{font-size:13px;background:var(--glass);padding:4px 10px;border-radius:99px;display:flex;gap:12px}
+#psub kbd{min-width:22px;height:22px;font-size:12px}
+#toasts{left:50%;top:calc(64px + env(safe-area-inset-top,0px));transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;gap:8px;width:min(92vw,460px)}
+.toast{background:var(--paper);color:var(--ink);border-radius:12px;padding:9px 14px;font-weight:500;font-size:15px;box-shadow:0 8px 24px rgba(0,0,0,.3);display:flex;gap:10px;align-items:center;animation:tin .35s cubic-bezier(.2,1.4,.4,1) both;border-left:5px solid var(--red)}
+.toast.ok{border-left-color:#3f8a3a}
+.toast .h{font:700 22px Caveat,cursive;color:var(--red);line-height:1}
+.toast.ok .h{color:#2f7a2c}
+.toast.out{animation:tout .4s ease both}
+@keyframes tin{from{opacity:0;transform:translateY(-12px) scale(.96)}to{opacity:1;transform:none}}
+@keyframes tout{to{opacity:0;transform:translateY(-10px)}}
+#speedo{left:50%;bottom:calc(96px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);display:flex;align-items:center;gap:12px;background:var(--glass);padding:8px 16px;border-radius:16px}
+#speedo .v{font:800 34px/1 Rubik,sans-serif;min-width:58px;text-align:right}
+#speedo .u{font-size:13px;opacity:.85;line-height:1.2}
+.lgf{width:34px;height:30px}
+#stick{position:fixed;z-index:6;width:124px;height:124px;margin:-62px 0 0 -62px;border-radius:50%;border:2px solid rgba(255,255,255,.4);background:rgba(255,255,255,.1);pointer-events:none}
+#stick i{position:absolute;left:50%;top:50%;width:54px;height:54px;margin:-27px 0 0 -27px;border-radius:50%;background:rgba(255,255,255,.6)}
+.tbtn{position:fixed;z-index:6;border-radius:50%;font:700 14px Rubik,sans-serif;display:grid;place-items:center;text-align:center;line-height:1.05;padding:4px}
+#use{right:max(18px,env(safe-area-inset-right,0px));bottom:calc(92px + env(safe-area-inset-bottom,0px));width:86px;height:86px;border:3px solid #fff;background:var(--yel);color:#3a2300;font-weight:800;box-shadow:0 6px 18px rgba(0,0,0,.35)}
+#run{right:calc(max(18px,env(safe-area-inset-right,0px)) + 98px);bottom:calc(30px + env(safe-area-inset-bottom,0px));width:62px;height:62px;border:2px solid rgba(255,255,255,.7);background:var(--glass);color:#fff}
+#run.on{background:#e8572c}
+#horn{right:calc(max(18px,env(safe-area-inset-right,0px)) + 98px);bottom:calc(100px + env(safe-area-inset-bottom,0px));width:62px;height:62px;border:2px solid rgba(255,255,255,.7);background:var(--glass);color:#fff}
+#radio{right:max(18px,env(safe-area-inset-right,0px));bottom:calc(190px + env(safe-area-inset-bottom,0px));width:62px;height:62px;border:2px solid rgba(255,255,255,.7);background:var(--glass);color:#fff}
+@media(hover:hover) and (pointer:fine){.tbtn{display:none!important}}
+@media(pointer:coarse){#prompt{bottom:calc(196px + env(safe-area-inset-bottom,0px))}#speedo{bottom:calc(270px + env(safe-area-inset-bottom,0px))}#carry{bottom:calc(150px + env(safe-area-inset-bottom,0px))}}
+#flash{position:fixed;inset:0;z-index:7;background:#fff;opacity:0;pointer-events:none}
+#banner{position:fixed;left:0;right:0;top:16%;z-index:8;text-align:center;pointer-events:none;padding:0 16px}
+#banner b{display:inline-block;font:clamp(44px,10vw,86px) Pacifico,cursive;background:linear-gradient(90deg,#ff3fd4,#ffd23c,#3ff0ff);-webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(0 4px 0 rgba(0,0,0,.6));animation:pop .7s cubic-bezier(.2,1.6,.4,1) both}
+#banner span{display:block;font:800 clamp(18px,4vw,26px) Rubik,sans-serif;text-shadow:0 2px 8px rgba(0,0,0,.8);animation:pop .7s .15s cubic-bezier(.2,1.6,.4,1) both}
+@keyframes pop{from{transform:scale(.2) rotate(-8deg);opacity:0}to{transform:none;opacity:1}}
+#skip{position:fixed;z-index:9;right:max(16px,env(safe-area-inset-right,0px));bottom:calc(20px + env(safe-area-inset-bottom,0px))}
+.letter{position:fixed;inset:0;z-index:6;pointer-events:none;box-shadow:inset 0 0 0 0 #000;transition:box-shadow .6s}
+.letter.on{box-shadow:inset 0 9vh 0 0 #000,inset 0 -9vh 0 0 #000}
+.ghost{background:rgba(0,0,0,.35);border:2px solid rgba(255,255,255,.6);color:#fff;border-radius:12px;padding:10px 18px;font:600 15px Rubik,sans-serif;cursor:pointer}
+.overlay{position:fixed;inset:0;z-index:10;display:grid;place-items:center;padding:calc(16px + env(safe-area-inset-top,0px)) max(16px,env(safe-area-inset-right,0px)) calc(16px + env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-left,0px));overflow:auto}
+.btn{border:0;border-radius:14px;padding:13px 30px;font:800 19px Rubik,sans-serif;background:var(--yel);color:#3a2300;cursor:pointer;box-shadow:0 5px 0 #a06a00,0 10px 22px rgba(0,0,0,.25)}
+.btn:disabled{opacity:.55;cursor:wait}
+.btn:active{transform:translateY(3px);box-shadow:0 2px 0 #a06a00}
+.btn.red{background:var(--red2);color:#fff;box-shadow:0 5px 0 #6e1a10,0 10px 22px rgba(0,0,0,.25)}
+.btn.sm{padding:9px 18px;font-size:16px;border-radius:11px}
+.lnk{background:none;border:0;color:var(--ink2);text-decoration:underline;text-underline-offset:3px;cursor:pointer;font:500 15px Rubik,sans-serif;padding:6px}
+
+/* ---------- start: postcard ---------- */
+#start{background:radial-gradient(120% 100% at 50% 0%,rgba(255,214,140,.18),rgba(20,14,8,.55) 75%)}
+.card{position:relative;width:min(820px,100%);background:var(--paper);color:var(--ink);border-radius:8px;box-shadow:0 30px 60px rgba(0,0,0,.45),0 0 0 1px rgba(0,0,0,.06);display:grid;grid-template-columns:1.25fr 1fr;transform:rotate(-1.2deg);background-image:radial-gradient(rgba(120,90,40,.07) 1px,transparent 1.5px);background-size:7px 7px}
+.card::after{content:"";position:absolute;top:8%;bottom:8%;left:55.5%;border-left:2px solid rgba(43,33,24,.18)}
+.card .msg{padding:26px 26px 22px 30px}
+.card h1{margin:0;font:clamp(46px,8vw,68px)/1.05 Pacifico,cursive;color:var(--red);transform:rotate(-3deg);transform-origin:left;text-shadow:0 2px 0 rgba(0,0,0,.08)}
+.card h2{margin:4px 0 12px;font:600 clamp(17px,2.6vw,21px) Rubik,sans-serif;color:var(--ink2);letter-spacing:.02em}
+.hand{font:500 clamp(21px,3.2vw,25px)/1.2 Caveat,cursive;color:#23407a}
+.card .hand p{margin:0 0 6px}
+.card .side{position:relative;padding:22px 24px 22px 22px;display:flex;flex-direction:column;justify-content:flex-end;gap:14px;min-height:300px}
+.stamp{position:absolute;top:18px;right:20px;width:96px;height:118px;padding:7px;background:#fff;--m:radial-gradient(circle at 5px 5px,#0000 4px,#000 4.5px) -5px -5px/10px 10px;-webkit-mask:var(--m);mask:var(--m);transform:rotate(4deg)}
+.stamp div{width:100%;height:100%;background:linear-gradient(#8fc2ef 0 58%,#6aa84f 58%);position:relative;overflow:hidden;font:800 10px Rubik,sans-serif;color:#fff}
+.stamp svg{position:absolute;left:8%;bottom:16%;width:84%}
+.stamp span{position:absolute;left:5px;top:4px}
+.stamp em{position:absolute;right:5px;top:4px;font-style:normal;font-size:14px}
+.pm{position:absolute;top:42px;right:78px;width:92px;height:92px;border:2.5px solid rgba(40,40,60,.45);border-radius:50%;display:grid;place-items:center;text-align:center;font:700 10px/1.2 Rubik,sans-serif;color:rgba(40,40,60,.55);transform:rotate(-14deg)}
+.pm::after{content:"";position:absolute;left:62px;top:28px;width:90px;height:34px;background:repeating-linear-gradient(transparent 0 6px,rgba(40,40,60,.4) 6px 8px);-webkit-mask:linear-gradient(90deg,#000 60%,transparent);mask:linear-gradient(90deg,#000 60%,transparent)}
+.addr{font:500 22px/1.55 Caveat,cursive;color:var(--ink2)}
+.addr div{border-bottom:1.5px solid rgba(43,33,24,.25);padding-left:4px}
+.bar{height:10px;border-radius:99px;background:rgba(43,33,24,.12);overflow:hidden;margin:12px 0 6px}
+.bar i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--red2),#e8862c);transition:width .2s}
+#loadtxt{font-size:13px;color:var(--ink2);min-height:18px}
+.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+@media(max-width:640px){.card{grid-template-columns:1fr;transform:none}.card::after{display:none}.card .side{min-height:0;padding-top:0}.stamp{top:-14px;right:12px;width:74px;height:92px}.pm{display:none}.addr{display:none}}
+
+/* ---------- notebook (pause) ---------- */
+#pause{background:rgba(16,11,6,.55);backdrop-filter:blur(3px)}
+.book{position:relative;width:min(640px,100%);max-height:100%;display:flex;flex-direction:column;background:var(--paper);color:var(--ink);border-radius:6px 14px 14px 6px;box-shadow:0 26px 60px rgba(0,0,0,.5);padding:20px 22px 18px 46px;background-image:linear-gradient(90deg,transparent 38px,rgba(200,60,50,.35) 38px 40px,transparent 40px),repeating-linear-gradient(transparent 0 31px,rgba(80,120,190,.22) 31px 32px)}
+.book::before{content:"";position:absolute;left:-10px;top:18px;bottom:18px;width:22px;background:radial-gradient(circle at 11px 11px,#3a342c 4px,#bfb6a6 5px,#bfb6a6 7px,transparent 7.5px) 0 0/22px 30px}
+.book h3{margin:0;font:700 40px/1 Caveat,cursive;color:var(--red)}
+.tabs{display:flex;gap:6px;margin:10px 0 8px;flex-wrap:wrap}
+.tab{border:0;border-radius:8px 8px 2px 2px;padding:7px 14px;font:700 20px/1 Caveat,cursive;cursor:pointer;background:#f3d36a;color:#4a3410;box-shadow:0 2px 0 rgba(0,0,0,.12);transform:rotate(-1deg)}
+.tab:nth-child(2){background:#a8d8b0;transform:rotate(1deg)}
+.tab:nth-child(3){background:#f2a9a0;transform:rotate(-.5deg)}
+.tab[aria-selected=true]{outline:3px solid var(--ink);outline-offset:1px}
+.pg{overflow:auto;min-height:0;flex:1;padding-right:4px}
+.tasks{list-style:none;margin:6px 0 0;padding:0}
+.tasks li{display:flex;gap:12px;align-items:center;font:500 23px/32px Caveat,cursive;color:#23407a}
+.tasks li i{flex:none;width:24px;height:24px;border:2px solid var(--ink2);border-radius:5px;position:relative;background:#fff}
+.tasks li.done{color:#6d7f6a;text-decoration:line-through;text-decoration-color:rgba(194,59,34,.7)}
+.tasks li.done i::after{content:"";position:absolute;left:5px;top:-6px;width:9px;height:19px;border:solid var(--red2);border-width:0 4px 4px 0;transform:rotate(40deg)}
+.prog{font:600 14px Rubik,sans-serif;color:var(--ink2);margin-top:6px}
+.ctl{display:grid;grid-template-columns:auto 1fr;gap:8px 14px;align-items:center;font-size:15px;color:var(--ink);margin-top:8px}
+.ctl kbd{justify-self:start}
+.set{display:grid;gap:14px;margin-top:10px;font-size:15px}
+.set label{display:grid;grid-template-columns:150px 1fr;gap:10px;align-items:center}
+.set input[type=range]{width:100%;accent-color:var(--red2)}
+.seg{display:flex;gap:6px;flex-wrap:wrap}
+.seg button{border:2px solid var(--ink2);background:transparent;color:var(--ink);border-radius:9px;padding:6px 12px;font-weight:600;cursor:pointer}
+.seg button[aria-pressed=true]{background:var(--ink);color:var(--paper)}
+.book .foot{display:flex;justify-content:space-between;gap:10px;align-items:center;margin-top:12px;flex-wrap:wrap}
+@media(max-width:520px){.book{padding-left:36px}.set label{grid-template-columns:1fr}}
+
+/* ---------- wardrobe ---------- */
+#wardrobe{background:rgba(14,9,5,.66);backdrop-filter:blur(2px);overflow:hidden}
+.wr{position:relative;width:min(760px,100%);height:min(620px,calc(100vh - 40px));display:flex;flex-direction:column;margin-top:44px}
+.wr-top{height:30px;margin:0 -10px;border-radius:6px 6px 2px 2px;background:linear-gradient(#a8743f,#7d5129);box-shadow:0 4px 0 #5b3a1c}
+.wr-cab{position:relative;flex:1;perspective:1600px;background:#6e4724;padding:12px;border-left:10px solid #8a5a2e;border-right:10px solid #8a5a2e;box-shadow:inset 0 0 0 2px rgba(0,0,0,.25)}
+.wr-in{position:absolute;inset:12px;border-radius:2px;background:radial-gradient(120% 80% at 50% 20%,#5a3d24,#2a1a0e 85%);box-shadow:inset 0 10px 30px rgba(0,0,0,.6),inset 0 -20px 30px rgba(0,0,0,.4);overflow:hidden;display:flex;flex-direction:column}
+.shelf{height:12px;background:linear-gradient(#b4844f,#8a5d33);box-shadow:0 6px 10px rgba(0,0,0,.45);flex:none;position:relative;z-index:1}
+.wr-upper{flex:none;height:15%;display:flex;align-items:flex-end;gap:10px;padding:0 6%}
+.fold{width:64px;height:14px;border-radius:5px 5px 2px 2px;box-shadow:inset 0 -3px 0 rgba(0,0,0,.18)}
+.box98{width:84px;height:44px;background:#d9c6a2;border-radius:2px;display:grid;place-items:center;font:700 16px Caveat,cursive;color:#7b4a1c;box-shadow:inset 0 -4px 0 rgba(0,0,0,.12)}
+.rail{flex:none;height:9px;margin:14px 2% 0;border-radius:9px;background:linear-gradient(#f4f6f8,#9aa3ab 60%,#d5dadf);box-shadow:0 3px 5px rgba(0,0,0,.5);position:relative;z-index:2}
+.hangers{flex:1;display:flex;justify-content:space-around;align-items:flex-start;margin-top:-12px;padding:0 2%;min-height:0}
+.hanger{position:relative;background:none;border:0;padding:0;cursor:pointer;width:22%;max-width:150px;height:100%;display:flex;flex-direction:column;align-items:center;transform-origin:50% 6px;animation:sway 5s ease-in-out infinite}
+.hanger:nth-child(2){animation-delay:-1.3s}.hanger:nth-child(3){animation-delay:-2.6s}.hanger:nth-child(4){animation-delay:-3.7s}
+.hanger svg{width:100%;height:auto;max-height:calc(100% - 30px);filter:drop-shadow(0 10px 8px rgba(0,0,0,.45));transition:transform .2s}
+.hanger:hover svg,.hanger:focus-visible svg{transform:translateY(-6px)}
+.hanger:focus-visible{outline:none}
+.hanger.cur svg{opacity:.55}
+.hanger.take{animation:take .7s cubic-bezier(.5,-.4,.6,1) forwards}
+@keyframes sway{0%,100%{transform:rotate(-1.6deg)}50%{transform:rotate(1.6deg)}}
+@keyframes take{to{transform:translateY(-40px) scale(1.12);opacity:0}}
+.tag{position:absolute;bottom:2px;left:50%;transform:translateX(-50%) rotate(-3deg);background:#fff8e2;color:var(--ink);font:700 19px/1 Caveat,cursive;padding:5px 10px 4px;border-radius:3px;white-space:nowrap;box-shadow:0 3px 6px rgba(0,0,0,.4)}
+.tag small{display:block;font:600 11px Rubik,sans-serif;color:#9b2a1d;margin-top:2px}
+.wr-floor{flex:none;height:13%;display:flex;align-items:flex-end;justify-content:space-around;padding:0 8% 6px;border-top:10px solid #7a4f29}
+.shoe{width:70px;height:26px}
+.door{position:absolute;top:0;bottom:0;width:50%;transform-style:preserve-3d;transition:transform 1s cubic-bezier(.4,.1,.2,1);z-index:5}
+.door.l{left:0;transform-origin:left center}
+.door.r{right:0;transform-origin:right center}
+.wr.open .door.l{transform:rotateY(-104deg)}
+.wr.open .door.r{transform:rotateY(104deg)}
+.wr.open .door{pointer-events:none}
+.door .f,.door .b{position:absolute;inset:0;backface-visibility:hidden;-webkit-backface-visibility:hidden;border-radius:2px}
+.door .f{background:repeating-linear-gradient(90deg,rgba(0,0,0,.05) 0 2px,transparent 2px 22px),linear-gradient(90deg,#b07a43,#c58d52 50%,#a8713c);box-shadow:inset 0 0 0 3px rgba(60,35,15,.35)}
+.door .f::before{content:"";position:absolute;inset:7% 12%;border:4px solid rgba(70,42,18,.35);border-radius:3px;box-shadow:inset 0 0 0 10px rgba(255,255,255,.04)}
+.door .f::after{content:"";position:absolute;top:47%;width:12px;height:46px;border-radius:6px;background:linear-gradient(#e9e2d0,#a89f8a)}
+.door.l .f::after{right:16px}.door.r .f::after{left:16px}
+.door .b{transform:rotateY(180deg);background:linear-gradient(90deg,#9a6837,#b07a43)}
+.door.l .b::before{content:"";position:absolute;inset:8% 16%;border-radius:4px;background:linear-gradient(120deg,#e9eef2 0%,#b9c4cc 35%,#f6f9fb 48%,#aeb9c2 60%,#dfe6ea 100%);box-shadow:0 0 0 6px #d9c49a}
+.door.r .b::before{content:"RAKETEN";position:absolute;left:14%;right:14%;top:10%;height:38%;background:radial-gradient(circle,#ff7ae0 0 18%,#5a1f8c 19% 34%,#ff7ae0 35% 40%,#151020 41%);color:#ffd23c;font:800 15px Rubik,sans-serif;display:grid;place-items:end center;padding-bottom:8px}
+.door.r .b::after{content:"Sommar\A 98";white-space:pre;position:absolute;left:22%;bottom:16%;width:90px;height:90px;border-radius:50%;background:#ffd23c;color:#c23b22;font:700 24px/1 Caveat,cursive;display:grid;place-items:center;text-align:center;transform:rotate(-10deg)}
+.wr-legs{display:flex;justify-content:space-between;padding:0 18px;height:14px}
+.wr-legs i{width:34px;background:#5b3a1c;border-radius:0 0 6px 6px}
+.wr-hd{position:absolute;left:0;right:110px;top:-48px;font:700 30px/1 Caveat,cursive;color:#ffe9b8;text-shadow:0 2px 6px rgba(0,0,0,.7);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.wr-close{position:absolute;right:0;top:-52px}
+@media(max-width:520px){.wr-hd{font-size:24px}}
+
+/* ---------- patiens ---------- */
+#patiens{background:rgba(10,8,4,.55);padding:0}
+.pt{position:relative;width:min(760px,100%);height:100%;max-height:820px;display:flex;flex-direction:column;background:radial-gradient(120% 90% at 50% 30%,#2f7a3e,#1d5229 70%,#163f20);box-shadow:inset 0 0 0 12px #7a4f29,inset 0 0 0 14px #5b3a1c,0 20px 60px rgba(0,0,0,.6);padding:calc(24px + env(safe-area-inset-top,0px)) 22px calc(18px + env(safe-area-inset-bottom,0px));--gap:6px;--cw:min(84px,calc((min(760px,100vw) - 44px - 6*var(--gap))/7));--ch:calc(var(--cw)*1.4)}
+@media(min-width:780px) and (min-height:700px){.pt{border-radius:14px;height:calc(100% - 32px)}}
+.pt-hd{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:12px;flex-wrap:wrap}
+.pt-hd h4{margin:0;font:700 30px/1 Caveat,cursive;color:#ffe9b8}
+.pt-hd .row button{background:rgba(0,0,0,.3);border:1.5px solid rgba(255,255,255,.4);color:#fff;border-radius:10px;padding:7px 12px;font-weight:600;cursor:pointer}
+.pt-top,.pt-tab{display:grid;grid-template-columns:repeat(7,var(--cw));gap:var(--gap);justify-content:center}
+.pt-tab{margin-top:14px;flex:1;min-height:0}
+.slot{position:relative;width:var(--cw);height:var(--ch);border-radius:calc(var(--cw)*.1);border:2px dashed rgba(255,255,255,.25)}
+.slot.f::before{content:attr(data-s);position:absolute;inset:0;display:grid;place-items:center;font-size:calc(var(--cw)*.45);color:rgba(255,255,255,.2)}
+.slot.stock::before{content:"↻";position:absolute;inset:0;display:grid;place-items:center;font-size:calc(var(--cw)*.5);color:rgba(255,255,255,.3)}
+.col{position:relative;width:var(--cw);height:100%}
+.c{position:absolute;left:0;top:0;width:var(--cw);height:var(--ch);border-radius:calc(var(--cw)*.1);background:#fffdf6;box-shadow:0 1px 2px rgba(0,0,0,.35),inset 0 0 0 1px rgba(0,0,0,.12);color:#16130f;cursor:pointer;font-family:Rubik,sans-serif;transition:transform .15s,top .2s;touch-action:none}
+.c.red{color:#c4232e}
+.c .tl{position:absolute;left:7%;top:4%;font-weight:700;font-size:calc(var(--cw)*.24);line-height:.95;text-align:center}
+.c .tl span{display:block;font-size:calc(var(--cw)*.21)}
+.c .mid{position:absolute;inset:0;display:grid;place-items:center;font-size:calc(var(--cw)*.46);padding-top:12%}
+.c.back{background:repeating-linear-gradient(45deg,#b3262f 0 5px,#8c1c24 5px 10px);box-shadow:inset 0 0 0 calc(var(--cw)*.06) #fff,0 1px 2px rgba(0,0,0,.35)}
+.c.back>*{display:none}
+.c.sel{transform:translateY(-6px);box-shadow:0 0 0 3px var(--yel),0 6px 12px rgba(0,0,0,.4)}
+.c.nope{animation:nope .3s}
+@keyframes nope{25%{transform:translateX(-4px)}75%{transform:translateX(4px)}}
+.pt-msg{text-align:center;color:#ffe9b8;font:700 22px Caveat,cursive;min-height:30px}
+.pt-win{position:absolute;inset:0;display:grid;place-items:center;background:rgba(0,0,0,.35);border-radius:inherit}
+.pt-win div{background:var(--paper);color:var(--ink);padding:22px 28px;border-radius:12px;text-align:center;transform:rotate(-2deg);box-shadow:0 14px 40px rgba(0,0,0,.5)}
+.pt-win h5{margin:0 0 6px;font:700 40px Caveat,cursive;color:var(--red)}
+
+/* ---------- postcard from the mailbox ---------- */
+#mail{background:rgba(14,9,5,.6)}
+.letterp{width:min(520px,100%);background:var(--paper);color:var(--ink);padding:24px 26px;border-radius:6px;box-shadow:0 24px 50px rgba(0,0,0,.5);transform:rotate(1.5deg);background-image:repeating-linear-gradient(transparent 0 33px,rgba(80,120,190,.2) 33px 34px)}
+.letterp h5{margin:0 0 8px;font:700 32px Caveat,cursive;color:var(--red)}
+.letterp .hand{font-size:24px;line-height:34px}
+.letterp .row{justify-content:flex-end;margin-top:12px}
+</style>
+
+<canvas id="game"></canvas>
+<div id="touch"></div>
+<div class="letter" id="letter"></div>
+
+<div class="hud safe-l" id="tl">
+  <div class="logo">Björkeryd</div>
+  <div class="pill" id="room">Gården</div>
+  <div id="task" hidden><b>Nästa:</b><span id="tasktxt"></span></div>
+</div>
+<div class="hud safe-r" id="tr">
+  <button class="ib" id="menuBtn" title="Meny (Esc)" aria-label="Meny"><svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
+  <button class="ib" id="sound" title="Ljud av/på" aria-label="Ljud av eller på"><svg viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9z"/><path id="wave" d="M16 8.5a5 5 0 0 1 0 7M18.5 6a8.5 8.5 0 0 1 0 12"/></svg></button>
+  <button class="ib" id="fs" title="Helskärm" aria-label="Helskärm"><svg viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
+</div>
+<div class="hud safe-l pill" id="carry" hidden><svg viewBox="0 0 26 18"><g fill="#c98a4b" stroke="#5b3a1c" stroke-width="1.4"><rect x="2" y="9" width="20" height="7" rx="3.5"/><rect x="4" y="2" width="20" height="7" rx="3.5"/></g><g fill="#f0cf9a" stroke="#5b3a1c" stroke-width="1.2"><ellipse cx="22" cy="12.5" rx="2.6" ry="3.3"/><ellipse cx="24" cy="5.5" rx="2.6" ry="3.3"/></g></svg><span id="carryn">0 vedträn</span></div>
+<div class="hud" id="toasts"></div>
+<div class="hud" id="prompt" hidden><div id="pmain"><kbd id="pkey">E</kbd><span id="ptext"></span></div><div id="psub" hidden></div></div>
+<div class="hud" id="speedo" hidden><svg class="lgf" viewBox="0 0 34 30"><path d="M17 2 32 28H2z" fill="#ff5a1f" stroke="#d01010" stroke-width="3.2" stroke-linejoin="round"/></svg><div class="v" id="kmh">0</div><div class="u">km/h<br>max 30</div></div>
+<div id="stick" hidden><i></i></div>
+<button class="tbtn" id="use" hidden>Använd</button>
+<button class="tbtn" id="run" hidden>Spring</button>
+<button class="tbtn" id="horn" hidden>Tuta</button>
+<button class="tbtn" id="radio" hidden>Radio</button>
+<div id="flash"></div>
+<div id="banner" hidden><b>Ny stil!</b><span id="bname"></span></div>
+<button class="ghost" id="skip" hidden>Hoppa över</button>
+
+<!-- wardrobe -->
+<div class="overlay" id="wardrobe" hidden>
+  <div class="wr" id="wr">
+    <div class="wr-hd">Vad ska Johan ha på sig?</div>
+    <button class="ghost wr-close" id="wrClose">Stäng</button>
+    <div class="wr-top"></div>
+    <div class="wr-cab">
+      <div class="wr-in">
+        <div class="wr-upper"><div style="display:flex;flex-direction:column;gap:2px"><div class="fold" style="background:#2f5fa8"></div><div class="fold" style="background:#c9b48a"></div><div class="fold" style="background:#8a2f2a"></div></div><div class="box98">Skor '98</div><div style="display:flex;flex-direction:column;gap:2px;margin-left:auto"><div class="fold" style="background:#4b5a3a"></div><div class="fold" style="background:#e8e2d0"></div></div></div>
+        <div class="shelf"></div>
+        <div class="rail"></div>
+        <div class="hangers" id="hangers"></div>
+        <div class="wr-floor">
+          <svg class="shoe" viewBox="0 0 70 26"><path d="M3 20c0-6 3-12 9-12 5 0 8 4 14 5l14 2c5 1 8 3 8 7H3z" fill="#f3f1ea" stroke="#333" stroke-width="1.5"/><path d="M3 22h45" stroke="#2b2b2b" stroke-width="3"/><path d="M18 12l4 7M24 12l4 7M30 13l4 6" stroke="#2f5fa8" stroke-width="2"/></svg>
+          <svg class="shoe" viewBox="0 0 40 44" style="width:36px;height:40px"><path d="M8 2h14v28c8 0 13 3 13 9H6V2z" fill="#3f7a35" stroke="#1e3a18" stroke-width="2"/><path d="M8 8h14" stroke="#2c5a26" stroke-width="3"/></svg>
+          <svg class="shoe" viewBox="0 0 70 26"><path d="M3 20c0-6 3-12 9-12 5 0 8 4 14 5l14 2c5 1 8 3 8 7H3z" fill="#4a3a2a" stroke="#222" stroke-width="1.5"/><path d="M3 22h45" stroke="#1a1a1a" stroke-width="3"/></svg>
+        </div>
+      </div>
+      <div class="door l"><div class="f"></div><div class="b"></div></div>
+      <div class="door r"><div class="f"></div><div class="b"></div></div>
+    </div>
+    <div class="wr-legs"><i></i><i></i></div>
+  </div>
+</div>
+
+<!-- solitaire -->
+<div class="overlay" id="patiens" hidden>
+  <div class="pt" id="pt">
+    <div class="pt-hd"><h4>Patiens</h4><div class="row"><button id="ptNew">Ny giv</button><button id="ptUndo">Ångra</button><button id="ptClose">Lägg ifrån dig</button></div></div>
+    <div class="pt-top" id="ptTop"></div>
+    <div class="pt-tab" id="ptTab"></div>
+    <div class="pt-msg" id="ptMsg">Tryck på ett kort så flyttas det dit det passar.</div>
+  </div>
+</div>
+
+<!-- mail -->
+<div class="overlay" id="mail" hidden>
+  <div class="letterp"><h5 id="mailH">Vykort!</h5><div class="hand" id="mailTxt"></div><div class="row"><button class="btn sm" id="mailOk">Stoppa tillbaka</button></div></div>
+</div>
+
+<!-- pause notebook -->
+<div class="overlay" id="pause" hidden>
+  <div class="book">
+    <h3>Sommarboken</h3>
+    <div class="tabs" role="tablist">
+      <button class="tab" role="tab" data-p="pTasks" aria-selected="true">Att göra</button>
+      <button class="tab" role="tab" data-p="pCtl" aria-selected="false">Så spelar du</button>
+      <button class="tab" role="tab" data-p="pSet" aria-selected="false">Inställningar</button>
+    </div>
+    <div class="pg" id="pTasks"><ul class="tasks" id="tasks"></ul><div class="prog" id="prog"></div></div>
+    <div class="pg" id="pCtl" hidden>
+      <div class="ctl" id="ctlDesk">
+        <kbd>W A S D</kbd><span>Gå (piltangenterna fungerar också)</span>
+        <kbd>Shift</kbd><span>Spring</span>
+        <kbd>Mus</kbd><span>Håll inne och dra för att titta runt, scrolla för att zooma</span>
+        <kbd>E</kbd><span>Använd, öppna, sätt dig, hugg ved, kliv i EPA:n</span>
+        <kbd>H</kbd><span>Tuta (i EPA:n)</span>
+        <kbd>R</kbd><span>Radion på eller av (i EPA:n)</span>
+        <kbd>Esc</kbd><span>Den här boken</span>
+      </div>
+      <div class="ctl" id="ctlMob" hidden>
+        <kbd>Vänster</kbd><span>Dra med tummen för att gå eller köra</span>
+        <kbd>Höger</kbd><span>Dra för att titta runt, nyp för att zooma</span>
+        <kbd>Gul</kbd><span>Gula knappen gör det som står i rutan</span>
+        <kbd>Spring</kbd><span>Spring på eller av</span>
+      </div>
+      <p class="hand" style="margin:14px 0 0">Tips: hugg ved vid vedboden, bär in den till öppna spisen och tänd en brasa. Patiensen lägger du vid trädgårdsbordet, och EPA:n står i ladan.</p>
+    </div>
+    <div class="pg" id="pSet" hidden>
+      <div class="set">
+        <label>Ljudvolym<input type="range" id="vol" min="0" max="100" value="80"></label>
+        <label>Musikvolym<input type="range" id="mvol" min="0" max="100" value="70"></label>
+        <label>Fågelsång<input type="range" id="bvol" min="0" max="100" value="60"></label>
+        <label>Grafik<span class="seg" id="qual"><button data-q="lag">Låg</button><button data-q="mellan">Mellan</button><button data-q="hog">Hög</button></span></label>
+        <label>Titta-känslighet<input type="range" id="sens" min="30" max="200" value="100"></label>
+      </div>
+    </div>
+    <div class="foot"><button class="lnk" id="reset">Börja om från början</button><button class="btn sm" id="resume">Fortsätt spela</button></div>
+  </div>
+</div>
+
+<!-- start: postcard -->
+<div class="overlay" id="start">
+  <div class="card">
+    <div class="msg">
+      <h1>Björkeryd</h1>
+      <h2>Sommaren 1998</h2>
+      <div class="hand">
+        <p>Hej! Nu är det sommarlov på landet.</p>
+        <p>Hugg ved och tänd en brasa, lägg patiens vid trädgårdsbordet, hissa flaggan och ta en sväng med EPA:n på grusvägen.</p>
+        <p style="text-align:right">/ Johan</p>
+      </div>
+      <div class="bar"><i id="lbar"></i></div>
+      <div id="loadtxt">Packar väskan…</div>
+      <div class="row" style="margin-top:12px"><button class="btn red" id="play" disabled>Spela</button><button class="lnk" id="howBtn">Så spelar du</button></div>
+    </div>
+    <div class="side">
+      <div class="stamp"><div><span>SVERIGE</span><em>6 kr</em><svg viewBox="0 0 80 50"><path d="M10 26 40 8 70 26V50H10z" fill="#b8321f"/><path d="M6 28 40 6l34 22" fill="none" stroke="#5a3a2a" stroke-width="5"/><rect x="18" y="32" width="10" height="9" fill="#fff"/><rect x="52" y="32" width="10" height="9" fill="#fff"/><rect x="35" y="34" width="10" height="16" fill="#fff"/></svg></div></div>
+      <div class="pm">BJÖRKERYD<br>14.7.98<br>KL 18</div>
+      <div class="addr"><div>Till: dig som spelar</div><div>Grusvägen 1</div><div>Björkeryd</div></div>
+    </div>
+  </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/three@0.147.0/build/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/loaders/GLTFLoader.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/objects/Reflector.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/environments/RoomEnvironment.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/utils/BufferGeometryUtils.js"></script>
+<script src="js/core.js"></script>
+<script src="js/house.js"></script>
+<script src="js/yard.js"></script>
+<script src="js/patiens.js"></script>
+<script src="js/game.js"></script>

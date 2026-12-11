@@ -1,0 +1,11 @@
+node_modules/
+client/dist/
+server/dist/
+host/bin/
+*.exe
+*.log
+host/cmd/gamebridge/web/*
+!host/cmd/gamebridge/web/.keep
+host/cmd/gamebridge/dl/*
+!host/cmd/gamebridge/dl/.keep
+android/build/
