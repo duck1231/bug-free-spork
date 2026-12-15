@@ -1,0 +1,150 @@
+<!doctype html>
+<html lang="sv">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>GameBridge</title>
+<style>
+  :root { --bg:#0d0b1a; --card:#17142b; --line:#2c2650; --text:#e8e6f5; --muted:#8f8aa8; --accent:#8b5cf6; --accent2:#3b82f6; --err:#f87171; }
+  * { box-sizing:border-box; }
+  body { margin:0; min-height:100vh; background:radial-gradient(1200px 600px at 20% -10%, #2a1f5c 0%, var(--bg) 60%); color:var(--text);
+         font:16px/1.5 system-ui,-apple-system,Roboto,sans-serif; display:flex; justify-content:center; }
+  main { width:100%; max-width:520px; padding:max(32px, env(safe-area-inset-top)) 16px 32px; }
+  .logo { display:flex; align-items:center; gap:12px; margin-bottom:8px; }
+  .logo img { width:48px; height:48px; }
+  h1 { margin:0; font-size:30px; background:linear-gradient(90deg,#a78bfa,#60a5fa); -webkit-background-clip:text; background-clip:text; color:transparent; }
+  p { color:var(--muted); margin:6px 0 20px; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:16px; padding:16px; margin-bottom:16px; }
+  h2 { font-size:15px; text-transform:uppercase; letter-spacing:.08em; color:var(--muted); margin:0 0 12px; }
+  .pc { display:flex; align-items:center; gap:12px; width:100%; padding:14px; border-radius:12px; border:1px solid var(--line);
+        background:#1e1a38; color:var(--text); font:inherit; text-align:left; margin-bottom:8px; }
+  .pc:active { background:#2a2450; }
+  .pc b { display:block; }
+  .pc small { color:var(--muted); }
+  .dot { width:10px; height:10px; border-radius:50%; background:#4ade80; box-shadow:0 0 8px #4ade80; flex:none; }
+  .row { display:flex; gap:8px; }
+  input { flex:1; min-width:0; padding:12px 14px; border-radius:12px; border:1px solid var(--line); background:#0f0c20; color:var(--text); font:inherit; }
+  button.btn { padding:12px 18px; border:0; border-radius:12px; font:inherit; font-weight:600; color:#fff;
+               background:linear-gradient(90deg,var(--accent),var(--accent2)); }
+  button.ghost { background:transparent; border:1px solid var(--line); color:var(--text); width:100%; margin-top:4px; }
+  .status { color:var(--muted); font-size:14px; min-height:20px; }
+  .err { color:var(--err); }
+  .spin { display:inline-block; width:14px; height:14px; border:2px solid var(--muted); border-top-color:transparent; border-radius:50%;
+          animation:r .8s linear infinite; vertical-align:-2px; margin-right:6px; }
+  @keyframes r { to { transform:rotate(360deg); } }
+  ol { padding-left:20px; margin:0; color:var(--muted); }
+  ol b { color:var(--text); }
+</style>
+</head>
+<body>
+<main>
+  <div class="logo"><img src="/icon.svg" alt=""><h1>GameBridge</h1></div>
+  <p>Spela spelen på din dator från mobilen.</p>
+
+  <div class="card">
+    <h2>Datorer på ditt Wi-Fi</h2>
+    <div id="list"></div>
+    <div class="status" id="status"></div>
+    <button class="btn ghost" id="rescan">Sök igen</button>
+  </div>
+
+  <div class="card">
+    <h2>Ange adress manuellt</h2>
+    <form class="row" id="manual">
+      <input id="addr" inputmode="url" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="192.168.1.20">
+      <button class="btn" type="submit">Anslut</button>
+    </form>
+    <div class="status" id="mstatus"></div>
+  </div>
+
+  <div class="card">
+    <h2>Hittar du inte datorn?</h2>
+    <ol>
+      <li>Starta <b>GameBridge.exe</b> på datorn.</li>
+      <li>Mobilen och datorn ska vara på <b>samma Wi-Fi</b>.</li>
+      <li>Om Windows frågar om brandväggen: välj <b>Tillåt</b> (privata nätverk).</li>
+      <li>Adressen står i GameBridge-fönstret på datorn, t.ex. <b>http://192.168.1.20:8080</b>.</li>
+    </ol>
+  </div>
+</main>
+<script>
+(function () {
+  var GB = window.GBAndroid;
+  var pending = {}, seq = 0;
+  window.gbCallback = function (id, v) { var f = pending[id]; delete pending[id]; if (f) f(v); };
+  function call(method, arg) {
+    return new Promise(function (res) {
+      var id = "c" + (++seq);
+      pending[id] = res;
+      if (!GB) return res(method === "discover" ? [] : false);
+      if (arg === undefined) GB[method](id); else GB[method](id, arg);
+    });
+  }
+  var $ = function (id) { return document.getElementById(id); };
+  var auto = /auto=1/.test(location.search);
+  var saved = GB ? GB.server() : "";
+
+  function esc(s) { var d = document.createElement("div"); d.textContent = s; return d.innerHTML; }
+  function connect(url, name) { if (GB) GB.connect(url, name || ""); }
+
+  function render(found) {
+    var list = $("list");
+    list.innerHTML = "";
+    found.forEach(function (pc) {
+      var b = document.createElement("button");
+      b.className = "pc";
+      b.innerHTML = '<span class="dot"></span><span><b>' + esc(pc.name) + '</b><small>' + esc(pc.url.replace("http://", "")) + '</small></span>';
+      b.onclick = function () { connect(pc.url, pc.name); };
+      list.appendChild(b);
+    });
+  }
+
+  function scan(autoConnect) {
+    $("status").innerHTML = '<span class="spin"></span>Söker efter GameBridge på datorer…';
+    $("status").className = "status";
+    return call("discover").then(function (found) {
+      render(found);
+      if (found.length === 0) {
+        $("status").innerHTML = "Ingen dator hittades. Kontrollera att GameBridge körs på datorn.";
+      } else {
+        $("status").textContent = found.length === 1 ? "Tryck på datorn för att ansluta." : "Välj en dator.";
+        if (autoConnect && found.length === 1) connect(found[0].url, found[0].name);
+      }
+    });
+  }
+
+  function normalize(s) {
+    s = s.trim();
+    if (!s) return "";
+    if (!/^https?:\/\//i.test(s)) s = "http://" + s;
+    if (!/:\d+(\/|$)/.test(s.replace(/^https?:\/\//i, ""))) s = s.replace(/\/$/, "") + ":8080";
+    return s.replace(/\/+$/, "");
+  }
+
+  $("manual").onsubmit = function (e) {
+    e.preventDefault();
+    var url = normalize($("addr").value);
+    if (!url) return;
+    $("mstatus").innerHTML = '<span class="spin"></span>Ansluter…';
+    $("mstatus").className = "status";
+    call("health", url).then(function (ok) {
+      if (ok) connect(url, "");
+      else { $("mstatus").textContent = "Fick inget svar från " + url + ". Är GameBridge igång och tillåten i brandväggen?"; $("mstatus").className = "status err"; }
+    });
+  };
+  $("rescan").onclick = function () { scan(false); };
+  if (saved) $("addr").value = saved.replace(/^http:\/\//, "");
+
+  if (auto && saved) {
+    $("status").innerHTML = '<span class="spin"></span>Ansluter till ' + esc(GB.serverName() || saved) + "…";
+    call("health", saved).then(function (ok) {
+      if (ok) connect(saved, GB.serverName());
+      else scan(true);
+    });
+  } else {
+    scan(auto);
+  }
+})();
+</script>
+</body>
+</html>

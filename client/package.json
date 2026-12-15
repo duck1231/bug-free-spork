@@ -1,0 +1,16 @@
+{
+  "name": "gamebridge-client",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "GameBridge web/PWA client (Android, iOS, desktop browsers, Android TV browsers)",
+  "scripts": {
+    "build": "node build.mjs",
+    "dev": "node build.mjs --watch",
+    "typecheck": "tsc --noEmit -p ."
+  },
+  "devDependencies": {
+    "esbuild": "^0.25.12",
+    "typescript": "^5.9.3"
+  }
+}
