@@ -16,6 +16,8 @@ thumb = args[2] if len(args) > 2 else None
 
 bpy.ops.wm.read_factory_settings(use_empty=True)
 bpy.ops.import_scene.fbx(filepath=src)
+bpy.context.scene.render.fps = 30  # after the import (it sets the file's rate); key_pose() keys at 30 fps
+bpy.context.scene.render.fps_base = 1.0
 ob = [o for o in bpy.data.objects if o.type == "MESH"][0]
 for o in list(bpy.data.objects):
     if o is not ob:
@@ -375,6 +377,11 @@ bpy.ops.object.select_all(action="DESELECT")
 ob.select_set(True)
 rig.select_set(True)
 bpy.context.view_layer.objects.active = rig
+if dst.lower().endswith(".blend"):  # native Blender file (rig, mesh, all actions, packed textures)
+    bpy.ops.file.pack_all()
+    bpy.ops.wm.save_as_mainfile(filepath=dst, compress=True)
+    print("exported", dst, [a.name for a in bpy.data.actions])
+    sys.exit(0)
 if dst.lower().endswith(".fbx"):  # Unreal Engine: cm units, single root bone named "root", every action as its own take
     rig.name = "root"
     rig.data.name = "root"

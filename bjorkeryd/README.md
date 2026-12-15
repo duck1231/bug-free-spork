@@ -13,4 +13,5 @@ Verktyg:
 - `tools/rig_export.py` riggar Johans FBX-modeller (14 animationer) och exporterar
   GLB för webben eller FBX för Unreal:
   `python rig_export.py -- IN.fbx OUT.fbx`
+- `tools/make_scene.py` lägger alla fyra riggade kläduppsättningarna i en Blender-scen sida vid sida, var och en med en loopande animation.
 - `tools/verify_fbx.py` läser in en exporterad FBX igen och kontrollerar skelett, storlek, texturer och animationer.
